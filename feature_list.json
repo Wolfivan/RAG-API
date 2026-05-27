@@ -1,0 +1,295 @@
+{
+  "project": "rag-api",
+  "description": "api de un rag para chatbot de soporte interno",
+  "rules": {
+    "one_feature_at_a_time": true,
+    "require_tests_to_close": true,
+    "valid_status": ["pending", "in_progress", "done", "blocked"]
+  },
+  "features": [
+    {
+      "id": 1,
+      "name": "infrastructure_setup",
+      "title": "Configuración de Infraestructura con Docker",
+      "description": "Definición y despliegue de los contenedores necesarios para el ecosistema del chatbot.",
+      "acceptance": [
+        "Archivo docker-compose.yml creado con servicios para PostgreSQL y Qdrant.",
+        "Persistencia de datos configurada mediante volúmenes de Docker.",
+        "Archivo .env configurado con credenciales de DB y API Keys de Gemini.",
+        "Prueba de conectividad exitosa entre los servicios y la red local."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 2,
+      "name": "database_persistence_layer",
+      "title": "Capa de Persistencia de Chats (PostgreSQL)",
+      "description": "Implementación del modelo de datos para almacenar el historial de conversaciones, incluyendo metadatos de usuario y EDS.",
+      "acceptance": [
+        "Modelos de SQLAlchemy creados para la tabla 'conversations' y 'messages'.",
+        "Scripts de migración o creación automática de tablas al iniciar la API.",
+        "Funciones para guardar mensajes y recuperar el historial por ConversationId.",
+        "Los registros incluyen: timestamp, user_id, eds_id, role y content."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 3,
+      "name": "vector_ingestion_service",
+      "title": "Servicio de Ingesta de Documentos (RAG)",
+      "description": "Lógica para leer archivos desde la carpeta local /data y sincronizarlos con la base vectorial Qdrant.",
+      "acceptance": [
+        "Script que recorre la carpeta /data buscando nuevos archivos .pdf y .docx.",
+        "Implementación de lógica de 'Chunking' (particionado de texto) eficiente.",
+        "Generación de embeddings utilizando el modelo de Google o uno local.",
+        "Carga exitosa de vectores en la colección correspondiente en Qdrant."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 4,
+      "name": "llm_orchestrator",
+      "title": "Orquestador de LLM (Gemini/Ollama)",
+      "description": "Módulo que gestiona la comunicación con los modelos de lenguaje y permite alternar entre Gemini API y Ollama local.",
+      "acceptance": [
+        "Clase 'LLMProvider' que abstrae la llamada al modelo mediante variables de entorno.",
+        "Configuración del System Prompt que define el comportamiento del bot para soporte interno.",
+        "Manejo de errores y reintentos ante fallos de conexión con la API externa.",
+        "Soporte para respuestas en formato de streaming (opcional)."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 5,
+      "name": "chat_endpoint_logic",
+      "title": "Endpoint Principal de Chat (FastAPI)",
+      "description": "Desarrollo del endpoint POST /chat que integra historial, búsqueda semántica y respuesta de IA.",
+      "acceptance": [
+        "El endpoint recibe conversation_id, user, eds y el mensaje del usuario.",
+        "Búsqueda semántica en Qdrant para recuperar contexto relevante antes de llamar al LLM.",
+        "Inyección del historial previo (memoria) en el prompt enviado al modelo.",
+        "Respuesta JSON que incluye el mensaje de la IA y el conversation_id (nuevo o existente)."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 6,
+      "name": "history_retrieval_api",
+      "title": "API de Consulta de Historial",
+      "description": "Endpoint para que el front-end (ASP.NET) pueda recuperar chats pasados del usuario.",
+      "acceptance": [
+        "Endpoint GET /history/{conversation_id} funcional.",
+        "Endpoint GET /sessions/{user_id} para listar conversaciones previas de un usuario.",
+        "Filtros opcionales por fecha o EDS.",
+        "Validación de que solo se retornen mensajes asociados al usuario solicitante."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 7,
+      "name": "logging_and_monitoring",
+      "title": "Servicio de Registro y Monitoreo",
+      "description": "Lógica para registrar eventos y monitorear el rendimiento del sistema.",
+      "acceptance": [
+        "Implementación de logs detallados para seguimiento de actividades.",
+        "Integración con herramientas de monitoreo para visualización en tiempo real.",
+        "Configuración de alertas para eventos críticos."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 8,
+      "name": "fix_table_creation_on_startup",
+      "title": "Creación automática de tablas al iniciar la API",
+      "description": "Agregar un lifespan handler en main.py que ejecute Base.metadata.create_all para asegurar que las tablas de PostgreSQL existen al arrancar.",
+      "acceptance": [
+        "main.py tiene un @asynccontextmanager lifespan que crea las tablas al iniciar.",
+        "Llamada a Base.metadata.create_all using engine.begin() con run_sync.",
+        "Las tablas conversations y messages se crean automáticamente al levantar la API.",
+        "Tests existentes continúan pasando."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 9,
+      "name": "fix_readme_langchain_references",
+      "title": "Corregir README: eliminar referencias a LangChain/LlamaIndex no usados",
+      "description": "El README menciona LangChain y LlamaIndex como orquestadores, pero el proyecto usa implementación propia con llamadas directas a Gemini/Ollama.",
+      "acceptance": [
+        "README actualizado: sección de tecnologías refleja el stack real (sin LangChain/LlamaIndex).",
+        "Lista de dependencias en README coincide con requirements.txt.",
+        "feature_list.json description corregida de 'CLI de notas' a 'RAG API'.",
+        "docs/architecture.md sin referencia a notes.json."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 10,
+      "name": "fix_async_blocking_calls",
+      "title": "Convertir llamadas sync bloqueantes a async en el flujo del chat",
+      "description": "generate_embedding, vector_store.search, y llm_provider.generate son síncronos y bloquean el event loop asyncio bajo carga concurrente.",
+      "acceptance": [
+        "GeminiEmbeddingProvider.generate_embedding usa el cliente async de google-generativeai o run_in_executor.",
+        "VectorStore.search envuelve la llamada sync con run_in_executor o usa QdrantClient async.",
+        "LLMProvider.generate usa generate_content_async de Gemini en vez de generate_content.",
+        "_with_retry usa asyncio.sleep en vez de time.sleep.",
+        "ChatService.process_message no bloquea el event loop en ninguna operación de I/O."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 11,
+      "name": "clean_unused_dependencies",
+      "title": "Limpiar dependencias muertas y mover test deps a requirements-dev.txt",
+      "description": "psycopg2-binary, pytest, pytest-asyncio, aiosqlite, reportlab están mal ubicados o no se usan.",
+      "acceptance": [
+        "psycopg2-binary eliminado de requirements.txt.",
+        "pytest, pytest-asyncio, aiosqlite, reportlab movidos a requirements-dev.txt.",
+        "requirements.txt solo contiene dependencias de producción."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 12,
+      "name": "add_lifespan_shutdown",
+      "title": "Agregar shutdown graceful: cerrar Qdrant y engine de BD",
+      "description": "Al detener la API, VectorStore._client debe cerrarse y el engine de SQLAlchemy debe dispose() para liberar conexiones.",
+      "acceptance": [
+        "En el shutdown del lifespan se llama a vector_store.close().",
+        "Se llama a engine.dispose() en shutdown.",
+        "No hay fugas de conexiones al detener la API."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 13,
+      "name": "remove_dead_code_unused_imports",
+      "title": "Eliminar código muerto e imports no usados",
+      "description": "typing.Any en ingestion_service.py y exceptions.py, typing.Iterator en document_parser.py, logger sin uso en chat.py, generate_stream nunca llamado.",
+      "acceptance": [
+        "Imports no usados eliminados de ingestion_service.py, exceptions.py, document_parser.py.",
+        "generate_stream eliminado o marcado como privado si no se usa.",
+        "chat.py logger se usa o se elimina.",
+        "Pasa lint sin warnings de imports no usados."
+      ],
+      "status": "pending"
+    },
+    {
+      "id": 14,
+      "name": "migrate_google_generativeai_to_google_genai",
+      "title": "Migrar google-generativeai (deprecado) a google-genai (nuevo SDK oficial)",
+      "description": "google-generativeai 0.8.6 está deprecado por Google y sus endpoints de embeddings ya no funcionan (error 404 en todos los modelos). Se migra al nuevo SDK google-genai 2.6.0, reescribiendo GeminiEmbeddingProvider y GeminiLLMProvider para usar google.genai.Client con su API asíncrona.",
+      "acceptance": [
+        "requirements.txt: google-generativeai reemplazado por google-genai>=2.6.0.",
+        "GeminiEmbeddingProvider reescrito: usa google.genai.Client con client.aio.models.embed_content() en vez de genai.embed_content().",
+        "GeminiLLMProvider reescrito: usa client.aio.models.generate_content() con GenerateContentConfig en vez de GenerativeModel.generate_content_async().",
+        "GeminiLLMProvider.generate_stream reescrito: usa client.aio.models.generate_content_stream() en vez del generator manual.",
+        "config.py: default embedding_model cambiado de 'models/embedding-001' a 'text-embedding-004' (sin prefijo models/).",
+        ".env.example: EMBEDDING_MODEL actualizado sin el prefijo models/.",
+        "check_models.py actualizado para usar google.genai en vez de google.generativeai.",
+        "pip install -r requirements.txt se completa sin errores.",
+        "pytest tests/ -v pasa al 100%.",
+        "POST /ingest/trigger procesa documentos sin error 404 de embedding."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 15,
+      "name": "fix_embedding_direct_rest_v1",
+      "title": "Reemplazar google-genai SDK por REST directo en embeddings (v1)",
+      "description": "El SDK google-genai llama internamente a v1beta/...:batchEmbedContents, que no soporta text-embedding-004 (error 404). Se reemplaza la llamada del SDK por una petición HTTP directa a v1/models/text-embedding-004:embedContent con httpx.AsyncClient para recuperar el control sobre la versión de la API.",
+      "acceptance": [
+        "GeminiEmbeddingProvider.generate_embedding usa httpx.AsyncClient con POST a v1/models/text-embedding-004:embedContent en vez de client.aio.models.embed_content().",
+        "La API key se pasa como query param key en la URL, no en header.",
+        "El payload sigue la estructura: {model, content: {parts: [{text}]}}.",
+        "El embedding se extrae de response.json()['embedding']['values'].",
+        "OllamaEmbeddingProvider y el resto del archivo no se modifican.",
+        "llm_service.py no se modifica (solo embeddings tienen el problema con v1beta).",
+        "requirements.txt no cambia (httpx ya está como dependencia).",
+        "pytest tests/ -v pasa al 100%.",
+        "POST /ingest/trigger procesa documentos sin error 404.",
+        "GET /ingest/status retorna total_inserted > 0."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 16,
+      "name": "fix_embedding_model_deprecated_text_embedding_004",
+      "title": "Reemplazar text-embedding-004 (deprecado) por gemini-embedding-001",
+      "description": "Google deprecó text-embedding-004 en early 2026 y ahora responde 404 en embedContent. Se reemplaza por gemini-embedding-001, que soporta Matryoshka Representation Learning (768/1536/3072 dims). Se pasa outputDimensionality=768 para compatibilidad con colecciones Qdrant existentes.",
+      "acceptance": [
+        "config.py: default embedding_model cambiado de 'text-embedding-004' a 'gemini-embedding-001'.",
+        "embedding_service.py: payload incluye 'outputDimensionality': 768 para truncar el embedding Matryoshka a 768 dims.",
+        "embedding_service.py: _dims se mantiene en 768 (compatible con colección Qdrant actual).",
+        ".env.example: EMBEDDING_MODEL actualizado a 'gemini-embedding-001'.",
+        "vector_store.py search(): catch ampliado a (UnexpectedResponse, Exception) para evitar agujeros de excepción.",
+        "chat_api.py chat(): catch-all Exception final con logger.exception() para evitar 500 genéricos sin log.",
+        "pytest tests/ -v pasa al 100%.",
+        "POST /ingest/trigger procesa documentos sin error 404.",
+        "GET /ingest/status retorna total_inserted > 0."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 18,
+      "name": "migrate_llm_direct_rest_v1",
+      "title": "Migrar GeminiLLMProvider de google-genai SDK a REST directo v1",
+      "description": "El SDK google-genai llama internamente a v1beta/...:generateContent, donde Google depreca modelos primero (gemini-1.5-flash ya da 404). Se reemplaza por REST directo a v1/models/{model}:generateContent con httpx.AsyncClient, igual que ya se hizo con los embeddings. Se actualiza el modelo default a gemini-2.5-flash-lite.",
+      "acceptance": [
+        "llm_service.py: GeminiLLMProvider reescrito — usa httpx.AsyncClient con POST a v1/models/{model}:generateContent en vez de client.aio.models.generate_content().",
+        "llm_service.py: generate_stream reescrito — usa httpx.AsyncClient.stream() a v1/models/{model}:streamGenerateContent con SSE.",
+        "config.py: default llm_model cambiado de 'gemini-1.5-flash' a 'gemini-2.5-flash-lite'.",
+        ".env.example: LLM_MODEL actualizado a 'gemini-2.5-flash-lite'.",
+        "requirements.txt: google-genai eliminado (ya no lo usa ningún módulo de producción).",
+        "tests/test_llm_service.py: tests actualizados — mocks de httpx en vez de google-genai SDK.",
+        "pytest tests/ -v pasa al 100%.",
+        "POST /chat devuelve 200 con respuesta del LLM (sin error 404 de v1beta)."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 19,
+      "name": "fix_llm_400_error",
+      "title": "Corregir error 400 en GeminiLLMProvider al migrar a REST v1",
+      "description": "El endpoint v1/models/{model}:generateContent responde 400 Bad Request. Causas: (1) systemInstruction duplicado en payload, (2) generationConfig no soportado en v1, (3) modelo gemini-2.5-flash-lite no disponible en Gemini API. Se limpia el payload, mejora log de errores HTTP, y se cambia default a gemini-1.5-flash.",
+      "acceptance": [
+        "Error handling en GeminiLLMProvider loggea el response.body completo ante HTTP 4xx/5xx.",
+        "Payload de generate() y generate_stream() elimina systemInstruction y generationConfig.",
+        "config.py: llm_model default cambiado a 'gemini-1.5-flash'.",
+        ".env.example: LLM_MODEL actualizado a 'gemini-1.5-flash'.",
+        "tests/test_llm_service.py: verifica payload sin systemInstruction y sin generationConfig.",
+        "Nuevo test: HTTP 400 del API loggea el body del error correctamente.",
+        "pytest tests/ -v pasa al 100%."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 20,
+      "name": "add_retrieval_debug_logging",
+      "title": "Agregar logging de depuración para el retrieval de Qdrant en el chat",
+      "acceptance": [
+        "Al hacer POST /chat, se registra en log INFO la cantidad de fragmentos recuperados de Qdrant.",
+        "Cada fragmento se loggea con: score numérico, nombre del archivo fuente, y snippet de ~80 caracteres.",
+        "Si Qdrant no encuentra fragmentos, se loggea mensaje claro indicando que no hubo resultados.",
+        "Nivel de log INFO (visible con LOG_LEVEL=INFO por defecto).",
+        "pytest tests/ -v pasa al 100%."
+      ],
+      "status": "done"
+    },
+    {
+      "id": 21,
+      "name": "fix_qdrant_search_to_query_points",
+      "title": "Corregir método search→query_points en VectorStore para qdrant-client>=1.18",
+      "description": "qdrant-client v1.18 eliminó el método .search(). El reemplazo es .query_points() con query= en vez de query_vector=. La respuesta ahora se accede via results.points.",
+      "acceptance": [
+        "VectorStore.search usa self.client.query_points() en vez de self.client.search().",
+        "El parámetro se llama 'query' en vez de 'query_vector'.",
+        "Los resultados se iteran como results.points en vez de results directamente.",
+        "La firma pública del método (async search(query_vector, limit) → list[dict]) no cambia.",
+        "pytest tests/ -v pasa al 100%."
+      ],
+      "status": "done"
+    }
+  ]
+}
+    
